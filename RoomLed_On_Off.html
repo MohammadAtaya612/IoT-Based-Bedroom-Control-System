@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <title>Room LED Control</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      text-align: center;
+      margin: 0;
+      padding: 20px;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+      min-height: 100vh;
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .container {
+      max-width: 400px;
+      width: 100%;
+      padding: 40px 20px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 24px;
+      backdrop-filter: blur(10px);
+    }
+    .title {
+      font-size: 1.6em;
+      margin-bottom: 10px;
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+    }
+    .subtitle {
+      font-size: 0.95em;
+      opacity: 0.7;
+      margin-bottom: 40px;
+    }
+    .toggle-btn {
+      width: 160px;
+      height: 160px;
+      border-radius: 50%;
+      border: 4px solid rgba(255,255,255,0.2);
+      font-size: 1.3em;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.4s ease;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.3);
+      outline: none;
+      position: relative;
+    }
+    .toggle-btn.off-state {
+      background: radial-gradient(circle, #555 0%, #333 100%);
+      color: #ccc;
+    }
+    .toggle-btn.on-state {
+      background: radial-gradient(circle, #ffd700 0%, #ff8c00 100%);
+      color: #fff;
+      box-shadow: 0 0 40px rgba(255, 200, 0, 0.5), 0 8px 30px rgba(0,0,0,0.3);
+    }
+    .toggle-btn:active {
+      transform: scale(0.92);
+    }
+    .icon {
+      font-size: 2.2em;
+      display: block;
+      margin-bottom: 6px;
+    }
+    #status {
+      margin-top: 30px;
+      font-size: 1em;
+      padding: 12px;
+      background: rgba(255,255,255,0.08);
+      border-radius: 12px;
+      min-height: 20px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1 class="title">💡    تحكم إضاءة الغرفة عطايا</h1>
+    <p class="subtitle">Room LED Control</p>
+
+    <button id="toggleBtn" class="toggle-btn off-state" onclick="toggleLed()">
+      <span class="icon">💡</span>
+      <span id="btnText">تشغيل</span>
+    </button>
+
+    <div id="status">جاهز</div>
+  </div>
+
+  <script>
+    const USERNAME = 'MohammadAtaya';
+    
+
+    let ledOn = false;
+
+    function toggleLed() {
+      ledOn = !ledOn;
+      const value = ledOn ? "ON" : "OFF";
+      const msg = ledOn ? "جاري تشغيل الإضاءة..." : "جاري إطفاء الإضاءة...";
+      updateButton();
+      setStatus(msg);
+
+      fetch(`https://io.adafruit.com/api/v2/${USERNAME}/feeds/roomled/data`, {
+        method: 'POST',
+        headers: {
+          'X-AIO-Key': AIO_KEY,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ value: value })
+      })
+      .then(response => {
+        if (!response.ok) throw new Error("Command failed");
+        setStatus(ledOn ? "✅ الإضاءة شغالة" : "✅ الإضاءة مطفية");
+      })
+      .catch(error => {
+        console.error(error);
+        ledOn = !ledOn;
+        updateButton();
+        setStatus("❌ فشل الإرسال، حاول مرة ثانية");
+      });
+    }
+
+    function updateButton() {
+      const btn = document.getElementById('toggleBtn');
+      const text = document.getElementById('btnText');
+      if (ledOn) {
+        btn.className = 'toggle-btn on-state';
+        text.textContent = 'إطفاء';
+      } else {
+        btn.className = 'toggle-btn off-state';
+        text.textContent = 'تشغيل';
+      }
+    }
+
+    function setStatus(msg) {
+      document.getElementById('status').innerText = msg;
+    }
+
+    // Fetch current state on load
+    fetch(`https://io.adafruit.com/api/v2/${USERNAME}/feeds/roomled/data?limit=1`, {
+      headers: { 'X-AIO-Key': AIO_KEY }
+    })
+    .then(r => r.json())
+    .then(data => {
+      if (data[0]?.value === "ON") {
+        ledOn = true;
+        updateButton();
+        setStatus("✅ الإضاءة شغالة");
+      } else {
+        setStatus("✅ الإضاءة مطفية");
+      }
+    })
+    .catch(() => {});
+  </script>
+</body>
+</html>
